@@ -1,0 +1,1321 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Beat the Chirkut</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;700;800&display=swap');
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Fredoka', 'Inter', sans-serif;
+      background: linear-gradient(180deg, #ffe4e6 0%, #fff1f2 45%, #fef3c7 100%);
+    }
+
+    #app {
+      display: flex; flex-direction: column; width: 100%; height: 100dvh;
+      max-width: 560px; margin: 0 auto; position: relative;
+    }
+
+    /* Main Stage */
+    #game-stage {
+      flex: 1; position: relative; overflow: hidden;
+      display: flex; align-items: flex-end; justify-content: space-between;
+      padding: 0 4% 20px; min-height: 270px;
+    }
+    .stage-floor {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 52px;
+      background: linear-gradient(180deg, #fde68a 0%, #fcd34d 100%);
+      border-top: 4px solid #f59e0b; z-index: 1;
+    }
+    .character-wrap {
+      position: relative; width: 45%; max-width: 212px; z-index: 10;
+      display: flex; flex-direction: column; align-items: center;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: bottom center;
+    }
+    #charu-container { z-index: 14; }
+    .character-svg {
+      width: 100%; height: auto; display: block; overflow: visible;
+      filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.14));
+    }
+
+    /* Strict Hidden Defaults for All Weapon Props & Effects */
+    .prop-hidden {
+      display: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Idle & Recoil Animations */
+    .idle-bob { animation: idleBob 2.6s ease-in-out infinite; }
+    @keyframes idleBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+    .charu-lunge { animation: charuLunge 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes charuLunge {
+      0% { transform: translateX(0); }
+      42% { transform: translateX(48px) rotate(4deg); }
+      100% { transform: translateX(0); }
+    }
+
+    .charu-slap-lunge { animation: charuSlapLunge 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes charuSlapLunge {
+      0% { transform: translateX(0); }
+      38% { transform: translateX(68px) rotate(5deg); }
+      65% { transform: translateX(62px) rotate(4deg); }
+      100% { transform: translateX(0); }
+    }
+
+    .aadil-hit { animation: aadilHit 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes aadilHit {
+      0% { transform: translateX(0) rotate(0); }
+      35% { transform: translateX(20px) rotate(9deg) scale(1.03, 0.96); }
+      70% { transform: translateX(-6px) rotate(-3deg); }
+      100% { transform: translateX(0) rotate(0); }
+    }
+
+    /* Electric Shock Jitter for Mobile Hit */
+    .aadil-shocked {
+      animation: shockJitter 0.1s linear infinite !important;
+      filter: drop-shadow(0 0 12px #38bdf8) brightness(1.22);
+    }
+    @keyframes shockJitter {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-4px, 2px); }
+      50% { transform: translate(4px, -2px); }
+      75% { transform: translate(-3px, -2px); }
+      100% { transform: translate(3px, 2px); }
+    }
+    .show-shock #aadil-shock-bolts {
+      display: inline !important;
+      opacity: 1 !important;
+      animation: boltFlicker 0.14s steps(2) infinite;
+    }
+    @keyframes boltFlicker {
+      0% { opacity: 1; }
+      50% { opacity: 0.35; }
+      100% { opacity: 1; }
+    }
+
+    .hit-flash { animation: flashWhite 0.16s ease-out; }
+    @keyframes flashWhite { 0% { filter: brightness(1.4) contrast(1.1); } 100% { filter: brightness(1) contrast(1); } }
+
+    .shake { animation: screenShake 0.26s ease-in-out; }
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-6px, 4px); }
+      40% { transform: translate(6px, -4px); }
+      60% { transform: translate(-4px, -3px); }
+      80% { transform: translate(4px, 3px); }
+    }
+    .mega-shake { animation: megaShake 0.68s ease-in-out; }
+    @keyframes megaShake {
+      0%, 100% { transform: translate(0, 0); }
+      10% { transform: translate(-14px, 10px) rotate(-1.2deg); }
+      24% { transform: translate(14px, -10px) rotate(1.2deg); }
+      38% { transform: translate(-12px, -8px); }
+      52% { transform: translate(10px, 8px); }
+      68% { transform: translate(-6px, -4px); }
+      84% { transform: translate(5px, 4px); }
+    }
+
+    /* Active Prop Animations */
+    .do-slap #charu-slap-arm {
+      display: inline !important; opacity: 1 !important;
+      transform-origin: 122px 118px;
+      animation: armSwingSlap 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes armSwingSlap {
+      0% { transform: rotate(-42deg) scaleX(0.95); }
+      38% { transform: rotate(2deg) scaleX(1.32) translateX(6px); }
+      58% { transform: rotate(0deg) scaleX(1.28) translateX(4px); }
+      100% { transform: rotate(-28deg) scaleX(0.95); opacity: 0; }
+    }
+    .do-slap #charu-right-rest-arm { opacity: 0; }
+
+    .swing-stick #charu-stick {
+      display: inline !important; opacity: 1 !important;
+      transform-origin: 122px 118px;
+      animation: stickSwing 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes stickSwing {
+      0% { transform: rotate(-60deg); }
+      45% { transform: rotate(42deg) scaleX(1.12); }
+      100% { transform: rotate(-10deg); }
+    }
+
+    .swing-chamcha #charu-chamcha {
+      display: inline !important; opacity: 1 !important;
+      transform-origin: 120px 118px;
+      animation: chamchaSwing 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes chamchaSwing {
+      0% { transform: rotate(-72deg) scale(0.95); }
+      42% { transform: rotate(36deg) scale(1.18) translateX(8px); }
+      72% { transform: rotate(22deg) scale(1.1); }
+      100% { transform: rotate(-18deg) scale(0.95); opacity: 0; }
+    }
+
+    .holding-bazooka #charu-bazooka {
+      display: inline !important; opacity: 1 !important;
+    }
+    .bazooka-recoil {
+      animation: bazookaRecoil 0.28s ease-out;
+    }
+    @keyframes bazookaRecoil {
+      0% { transform: translateX(0); }
+      30% { transform: translateX(-18px) rotate(-4deg); }
+      100% { transform: translateX(0); }
+    }
+
+    /* Dizzy Stars */
+    .show-stars #aadil-stars {
+      display: inline !important; opacity: 1 !important;
+      transform-origin: 90px 18px;
+      animation: starsSpin 1.1s linear infinite;
+    }
+    @keyframes starsSpin {
+      0% { transform: translateY(0) scale(0.96); }
+      50% { transform: translateY(-4px) scale(1.06); }
+      100% { transform: translateY(0) scale(0.96); }
+    }
+
+    /* Tear Shimmer */
+    @keyframes tearDrop {
+      0%, 100% { transform: translateY(0); opacity: 0.9; }
+      50% { transform: translateY(3px); opacity: 1; }
+    }
+    .tear-shimmer { animation: tearDrop 0.6s ease-in-out infinite; }
+
+    /* Comic Impact Starburst Ring */
+    #impact-ring {
+      position: absolute; z-index: 30; pointer-events: none;
+      width: 66px; height: 66px; opacity: 0;
+      transform: translate(-50%, -50%) scale(0.3);
+    }
+    .impact-pop { animation: impactBurst 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes impactBurst {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.3) rotate(-15deg); }
+      45% { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(10deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) rotate(25deg); }
+    }
+
+    /* Mud Bucket Pour */
+    #mud-bucket {
+      position: absolute; z-index: 34; pointer-events: none; opacity: 0;
+      width: 68px; height: 68px; transform: translate(-50%, -130%) rotate(0deg);
+      transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #mud-bucket.pour { opacity: 1; transform: translate(-50%, -110%) rotate(-122deg); }
+    #mud-stream {
+      position: absolute; z-index: 31; pointer-events: none; opacity: 0;
+      width: 34px; border-radius: 18px;
+      background: linear-gradient(180deg, #5c3a21 0%, #7c4d25 55%, #4a2e16 100%);
+      transform: translateX(-50%) scaleY(0); transform-origin: top center;
+      transition: transform 0.28s ease-out, opacity 0.25s ease;
+    }
+    #mud-stream.pouring { opacity: 0.96; transform: translateX(-50%) scaleY(1); }
+
+    /* KO & Giggle */
+    .charu-giggle { animation: charuGiggle 0.55s ease-in-out infinite; }
+    @keyframes charuGiggle { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7px) rotate(2deg); } }
+    .aadil-ko {
+      transform: translate(12px, 50px) rotate(90deg) !important;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+
+    /* Full-Screen Explosion Flash */
+    #blast-flash {
+      position: fixed; inset: 0; z-index: 70; pointer-events: none; opacity: 0;
+      background: radial-gradient(circle at 70% 60%, #ffffff 0%, #fef08a 35%, #fb923c 70%, #ef4444 100%);
+    }
+    .flash-boom { animation: blastFlash 0.92s ease-out forwards; }
+    @keyframes blastFlash { 0% { opacity: 0; } 10% { opacity: 1; } 35% { opacity: 0.92; } 100% { opacity: 0; } }
+
+    .hehe-bubble {
+      position: absolute; z-index: 35; pointer-events: none;
+      transform: translate(-50%, -100%);
+      animation: heheBounce 0.58s ease-in-out infinite alternate;
+    }
+    @keyframes heheBounce {
+      from { transform: translate(-50%, -100%) scale(0.96) rotate(-3deg); }
+      to { transform: translate(-50%, -112%) scale(1.06) rotate(3deg); }
+    }
+
+    /* Realistic Hug Ending */
+    #hug-glow {
+      position: absolute; inset: 0; z-index: 4; opacity: 0; pointer-events: none;
+      background: radial-gradient(circle at 50% 62%, rgba(251, 113, 133, 0.42) 0%, rgba(253, 186, 116, 0.24) 38%, rgba(255, 255, 255, 0) 70%);
+      transition: opacity 0.8s ease;
+    }
+    #hug-arms-overlay {
+      position: absolute; left: 50%; bottom: 80px; width: 215px; height: 112px;
+      transform: translateX(-50%) scale(0.8); pointer-events: none; opacity: 0; z-index: 18;
+      transition: opacity 0.45s ease 0.5s, transform 0.45s ease 0.5s;
+    }
+    .hug-active #hug-glow { opacity: 1; }
+    .hug-active #hug-arms-overlay { opacity: 1; transform: translateX(-50%) scale(1); }
+    .hug-active #charu-container { transform: translateX(42%) scale(1.04); z-index: 12; transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
+    .hug-active #aadil-container { transform: translateX(-42%) scale(1.04); z-index: 10; transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
+    .hug-active .character-wrap { animation: gentleSway 2.4s ease-in-out 0.75s infinite; }
+    @keyframes gentleSway {
+      0%, 100% { filter: drop-shadow(0 10px 18px rgba(244, 63, 94, 0.35)); }
+      50% { filter: drop-shadow(0 12px 24px rgba(251, 146, 60, 0.45)); }
+    }
+
+    /* Projectiles, Bubbles, Particles */
+    .projectile { position: absolute; z-index: 30; pointer-events: none; font-size: 2.2rem; }
+    .particle {
+      position: absolute; z-index: 32; pointer-events: none; font-weight: 800;
+      animation: particleFly 0.85s ease-out forwards;
+    }
+    @keyframes particleFly {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.3) rotate(var(--rot)); }
+    }
+    .speech-bubble {
+      position: absolute; z-index: 28; pointer-events: none;
+      max-width: 190px; text-align: center; line-height: 1.25;
+      animation: bubblePop 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes bubblePop {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.75); }
+      10% { opacity: 1; transform: translate(-50%, 0) scale(1.03); }
+      86% { opacity: 1; transform: translate(-50%, -4px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -18px) scale(0.92); }
+    }
+
+    /* Buttons */
+    .action-btn { transition: transform 0.1s ease, filter 0.15s ease; touch-action: manipulation; }
+    .action-btn:active { transform: scale(0.92); filter: brightness(0.94); }
+    .missile-btn {
+      background: linear-gradient(135deg, #f59e0b 0%, #ef4444 55%, #b91c1c 100%);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.55), 0 3px 0 #7f1d1d;
+      animation: missilePulse 1.6s ease-in-out infinite;
+    }
+    @keyframes missilePulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(245, 158, 11, 0.55), 0 3px 0 #7f1d1d; }
+      50% { box-shadow: 0 0 22px rgba(239, 68, 68, 0.9), 0 3px 0 #7f1d1d; }
+    }
+
+    /* Modals strictly hidden by default */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px);
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    #stress-bar-fill { transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header & Controls -->
+    <header class="px-3 pt-2.5 pb-1.5 z-20">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xl">😤</span>
+          <div>
+            <h1 class="text-sm sm:text-base font-extrabold text-rose-700 leading-none">Beat the Chirkut</h1>
+            <div class="text-[10px] font-semibold text-rose-500">Gussa nikalo, tension bhagao!</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-tasks" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-[11px] shadow-sm active:scale-95 transition">🎯 Tasks</button>
+          <button type="button" id="btn-photos" class="px-2.5 py-1.5 rounded-xl bg-white/90 text-rose-600 font-bold text-[11px] border border-rose-200 shadow-sm active:scale-95 transition">📸</button>
+          <button type="button" id="btn-sound" class="px-2.5 py-1.5 rounded-xl bg-white/90 text-slate-700 font-bold text-[11px] border border-slate-200 shadow-sm active:scale-95 transition">🔊</button>
+          <button type="button" id="btn-reset" class="px-2.5 py-1.5 rounded-xl bg-white/90 text-slate-700 font-bold text-[11px] border border-slate-200 shadow-sm active:scale-95 transition">🔄</button>
+        </div>
+      </div>
+
+      <!-- Stress Meter & Combo -->
+      <div class="bg-white/90 rounded-2xl p-2 shadow-sm border border-rose-100">
+        <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+          <span class="text-rose-600">Stress / Anger Meter</span>
+          <div class="flex items-center gap-2">
+            <span id="combo-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">2x Combo!</span>
+            <span id="stress-text" class="text-rose-700">100%</span>
+          </div>
+        </div>
+        <div class="w-full h-3 rounded-full bg-rose-100 overflow-hidden">
+          <div id="stress-bar-fill" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500" style="width: 100%;"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Cartoon Stage -->
+    <main id="game-stage">
+      <div class="stage-floor"></div>
+      <div id="hug-glow"></div>
+
+      <!-- Comic Impact Starburst Ring -->
+      <svg id="impact-ring" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="40,2 48,26 74,20 56,38 78,54 52,52 46,78 34,54 8,62 24,42 4,26 30,28" fill="#fef08a" stroke="#ef4444" stroke-width="3" />
+        <circle cx="40" cy="40" r="12" fill="#ffffff" opacity="0.9" />
+      </svg>
+
+      <!-- Wrapped Hug Arms Overlay -->
+      <svg id="hug-arms-overlay" viewBox="0 0 215 112" xmlns="http://www.w3.org/2000/svg">
+        <path d="M58 34 Q108 15 148 46" stroke="#a78bfa" stroke-width="15" stroke-linecap="round" fill="none" />
+        <ellipse cx="148" cy="46" rx="8" ry="7" fill="#f5cba7" stroke="#d49e79" stroke-width="1.5" />
+        <path d="M154 56 Q106 80 64 58" stroke="#faf3e0" stroke-width="16" stroke-linecap="round" fill="none" />
+        <path d="M154 56 Q106 80 64 58" stroke="#d6ccb2" stroke-width="1.8" stroke-linecap="round" fill="none" stroke-dasharray="2 8" opacity="0.5" />
+        <ellipse cx="64" cy="58" rx="8" ry="7" fill="#e5b590" stroke="#c79067" stroke-width="1.5" />
+      </svg>
+
+      <!-- CHARU (Left) -->
+      <div id="charu-container" class="character-wrap idle-bob">
+        <svg class="character-svg" viewBox="0 0 185 268" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <clipPath id="charu-head-clip"><circle cx="90" cy="68" r="38" /></clipPath>
+          </defs>
+
+          <!-- Full Long Dark Hair Back -->
+          <path d="M40 62 C36 112 38 164 46 184 C62 194 118 194 134 184 C142 164 144 112 140 62 C135 16 45 16 40 62Z" fill="#181316" />
+
+          <!-- Soft Peach/Cream Dupatta Back Drape -->
+          <path d="M50 104 C33 132 30 194 34 232 L64 234 C62 194 66 135 72 106 Z" fill="#fed7aa" stroke="#ea580c" stroke-width="1.8" stroke-opacity="0.45" />
+
+          <!-- Lavender / Soft Purple Casual Kurti Body -->
+          <path d="M56 106 L124 106 L138 232 L42 232 Z" fill="#a78bfa" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- Rounded Cream Neckline Trim -->
+          <path d="M74 106 Q90 128 106 106" fill="none" stroke="#fffbeb" stroke-width="6.5" stroke-linecap="round" />
+          <path d="M74 106 Q90 128 106 106" fill="none" stroke="#e9d5ff" stroke-width="1.8" stroke-linecap="round" />
+          <!-- Subtle White/Lilac Stars & Floral Polka Dots -->
+          <circle cx="68" cy="142" r="2.8" fill="#f5f3ff" opacity="0.92" />
+          <circle cx="110" cy="138" r="2.6" fill="#ede9fe" opacity="0.88" />
+          <circle cx="92" cy="158" r="3" fill="#ffffff" opacity="0.9" />
+          <circle cx="64" cy="180" r="3" fill="#ede9fe" opacity="0.9" />
+          <circle cx="116" cy="176" r="2.8" fill="#ffffff" opacity="0.88" />
+          <circle cx="88" cy="204" r="3.2" fill="#f5f3ff" opacity="0.92" />
+          <circle cx="118" cy="212" r="2.6" fill="#ede9fe" opacity="0.85" />
+          <path d="M78 168 l1.4 3 l3.2 0.3 l-2.4 2.1 l0.8 3.1 l-3-1.7 l-3 1.7 l0.8-3.1 l-2.4-2.1 l3.2-0.3 z" fill="#ffffff" opacity="0.8" />
+          <path d="M104 190 l1.3 2.8 l3 0.3 l-2.2 1.9 l0.7 2.9 l-2.8-1.6 l-2.8 1.6 l0.7-2.9 l-2.2-1.9 l3-0.3 z" fill="#f5f3ff" opacity="0.78" />
+
+          <!-- Soft Peach/Cream Dupatta Front Drape -->
+          <path d="M54 105 C48 132 46 162 52 188 L68 186 C62 160 64 132 70 106 Z" fill="#ffedd5" stroke="#fdba74" stroke-width="1.6" />
+
+          <!-- Her Right Arm -->
+          <path d="M56 112 C40 132 40 152 46 164" stroke="#a78bfa" stroke-width="15" stroke-linecap="round" fill="none" />
+          <circle cx="46" cy="166" r="7.5" fill="#f5cba7" />
+
+          <!-- Her Left Arm with Black Scrunchie -->
+          <g id="charu-right-rest-arm">
+            <path d="M124 112 C138 128 140 146 134 158" stroke="#a78bfa" stroke-width="15" stroke-linecap="round" fill="none" />
+            <ellipse cx="134" cy="151" rx="9" ry="4.8" fill="#18181b" stroke="#09090b" stroke-width="1.6" />
+            <circle cx="134" cy="160" r="7.5" fill="#f5cba7" />
+          </g>
+
+          <!-- Feet & Dark Plum/Indigo Leggings -->
+          <rect x="65" y="230" width="14" height="18" rx="4" fill="#312e81" />
+          <rect x="101" y="230" width="14" height="18" rx="4" fill="#312e81" />
+          <ellipse cx="72" cy="250" rx="11.5" ry="6" fill="#4c1d95" /><ellipse cx="108" cy="250" rx="11.5" ry="6" fill="#4c1d95" />
+
+          <!-- HIDDEN PROP: Slap Arm & Open Palm -->
+          <g id="charu-slap-arm" class="prop-hidden" style="display:none; opacity:0;">
+            <path d="M120 118 L184 96" stroke="#a78bfa" stroke-width="15" stroke-linecap="round" />
+            <ellipse cx="182" cy="97" rx="6" ry="9" transform="rotate(-18 182 97)" fill="#18181b" stroke="#09090b" stroke-width="1.5" />
+            <g transform="translate(194, 92) rotate(-14)">
+              <ellipse cx="0" cy="0" rx="11" ry="13" fill="#f7d3b5" stroke="#d49e79" stroke-width="1.8" />
+              <path d="M2 -12 L6 -20 M7 -10 L13 -16 M9 -4 L16 -8 M8 3 L15 2" stroke="#f7d3b5" stroke-width="4.2" stroke-linecap="round" />
+              <path d="M2 -12 L6 -20 M7 -10 L13 -16 M9 -4 L16 -8 M8 3 L15 2" stroke="#d49e79" stroke-width="1.1" stroke-linecap="round" />
+            </g>
+          </g>
+
+          <!-- HIDDEN PROP: Wooden Stick -->
+          <g id="charu-stick" class="prop-hidden" style="display:none; opacity:0;">
+            <rect x="128" y="34" width="11" height="96" rx="5.5" fill="#92400e" stroke="#451a03" stroke-width="2" />
+            <rect x="130" y="48" width="7" height="7" fill="#d97706" opacity="0.65" />
+            <rect x="130" y="72" width="7" height="7" fill="#d97706" opacity="0.65" />
+          </g>
+
+          <!-- HIDDEN PROP: Giant Steel Chamcha -->
+          <g id="charu-chamcha" class="prop-hidden" style="display:none; opacity:0;">
+            <rect x="122" y="20" width="9" height="104" rx="4.5" fill="#cbd5e1" stroke="#475569" stroke-width="2" />
+            <line x1="125" y1="24" x2="125" y2="118" stroke="#f8fafc" stroke-width="1.8" opacity="0.8" />
+            <ellipse cx="126.5" cy="18" rx="18" ry="13" fill="#94a3b8" stroke="#334155" stroke-width="2.2" />
+            <ellipse cx="126.5" cy="16" rx="12" ry="7.5" fill="#e2e8f0" />
+            <path d="M118 14 Q126.5 9 135 14" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.9" />
+          </g>
+
+          <!-- HIDDEN PROP: Missile Launcher (Bazooka) -->
+          <g id="charu-bazooka" class="prop-hidden" style="display:none; opacity:0;">
+            <rect x="86" y="110" width="94" height="22" rx="6" fill="#374151" stroke="#111827" stroke-width="2.5" />
+            <rect x="112" y="106" width="12" height="30" rx="3" fill="#4b5563" stroke="#111827" stroke-width="2" />
+            <rect x="150" y="109" width="14" height="24" rx="2" fill="#f59e0b" />
+            <rect x="170" y="107" width="14" height="28" rx="4" fill="#1f2937" stroke="#030712" stroke-width="2" />
+            <rect x="114" y="130" width="10" height="16" rx="3" fill="#111827" />
+          </g>
+
+          <!-- Neck -->
+          <rect x="81" y="96" width="18" height="16" rx="6" fill="#f5cba7" />
+
+          <!-- Head / Face -->
+          <g id="charu-head-group">
+            <circle cx="90" cy="68" r="38" fill="#f7d3b5" stroke="#d49e79" stroke-width="2" />
+            <image id="charu-photo" href="" x="52" y="30" width="76" height="76" preserveAspectRatio="xMidYMid slice" clip-path="url(#charu-head-clip)" style="display:none;" />
+            <g id="charu-cartoon-face">
+              <!-- FULL Thick Dark Hair Dome (zero bald spots) -->
+              <path d="M48 68 C44 18 136 18 132 68 C128 50 118 40 105 39 C96 38 92 43 90 48 C88 43 84 38 75 39 C62 40 52 50 48 68 Z" fill="#181316" />
+              <path d="M47 64 C48 26 68 20 90 20 C112 20 132 26 133 64 C126 45 112 36 96 37 C80 37 60 44 47 64 Z" fill="#181316" />
+              <path d="M51 54 C52 72 54 90 50 100" stroke="#181316" stroke-width="7" stroke-linecap="round" fill="none" />
+              <path d="M129 54 C128 72 126 90 130 100" stroke="#181316" stroke-width="7" stroke-linecap="round" fill="none" />
+              <path d="M68 33 Q90 28 112 33" stroke="#3f3f46" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.55" />
+              <!-- Rosy Cheeks -->
+              <ellipse cx="66" cy="78" rx="7.5" ry="4" fill="#fda4af" opacity="0.62" />
+              <ellipse cx="114" cy="78" rx="7.5" ry="4" fill="#fda4af" opacity="0.62" />
+              <!-- Normal Eyes -->
+              <g id="charu-face-normal">
+                <circle cx="76" cy="70" r="4.8" fill="#1f1a1d" /><circle cx="77.5" cy="68.5" r="1.7" fill="#fff" />
+                <circle cx="104" cy="70" r="4.8" fill="#1f1a1d" /><circle cx="105.5" cy="68.5" r="1.7" fill="#fff" />
+                <path d="M69 59 Q76 55 83 59" stroke="#1f1a1d" stroke-width="2.2" fill="none" stroke-linecap="round" />
+                <path d="M97 59 Q104 55 111 59" stroke="#1f1a1d" stroke-width="2.2" fill="none" stroke-linecap="round" />
+                <path d="M84 83 Q90 89 96 83" stroke="#9f1239" stroke-width="2.3" fill="none" stroke-linecap="round" />
+              </g>
+              <!-- Attack Eyes -->
+              <g id="charu-face-attack" style="display:none;">
+                <circle cx="76" cy="71" r="4.8" fill="#1f1a1d" /><circle cx="104" cy="71" r="4.8" fill="#1f1a1d" />
+                <path d="M68 56 L83 63" stroke="#1f1a1d" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M112 56 L97 63" stroke="#1f1a1d" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M82 87 Q90 80 98 87" stroke="#9f1239" stroke-width="2.5" fill="none" stroke-linecap="round" />
+              </g>
+              <!-- Happy Eyes -->
+              <g id="charu-face-happy" style="display:none;">
+                <path d="M70 71 Q76 63 82 71" stroke="#1f1a1d" stroke-width="2.8" fill="none" stroke-linecap="round" />
+                <path d="M98 71 Q104 63 110 71" stroke="#1f1a1d" stroke-width="2.8" fill="none" stroke-linecap="round" />
+                <path d="M80 81 Q90 93 100 81 Z" fill="#f43f5e" />
+              </g>
+            </g>
+          </g>
+        </svg>
+        <div class="mt-1 px-3 py-0.5 rounded-full bg-rose-500 text-white text-[11px] font-bold shadow">Charu</div>
+      </div>
+
+      <!-- AADIL (Right) -->
+      <div id="aadil-container" class="character-wrap idle-bob" style="animation-delay: -1.1s;">
+        <svg class="character-svg" viewBox="0 0 185 268" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <clipPath id="aadil-head-clip"><circle cx="90" cy="68" r="38" /></clipPath>
+          </defs>
+
+          <!-- HIDDEN EFFECT: Dizzy Stars -->
+          <g id="aadil-stars" class="prop-hidden" style="display:none; opacity:0;">
+            <text x="60" y="24" font-size="14">⭐</text>
+            <text x="86" y="14" font-size="14">💫</text>
+            <text x="114" y="24" font-size="14">⭐</text>
+          </g>
+
+          <!-- Dark Trousers & Shoes -->
+          <rect x="64" y="190" width="22" height="52" rx="6" fill="#334155" />
+          <rect x="94" y="190" width="22" height="52" rx="6" fill="#334155" />
+          <ellipse cx="73" cy="246" rx="14" ry="7" fill="#1e293b" /><ellipse cx="107" cy="246" rx="14" ry="7" fill="#1e293b" />
+
+          <!-- Cream Textured Knit Button-Down Shirt -->
+          <path d="M54 106 L126 106 L130 196 L50 196 Z" fill="#faf3e0" stroke="#d6ccb2" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M64 118 L64 188 M76 118 L76 188 M104 118 L104 188 M116 118 L116 188" stroke="#e2d9c2" stroke-width="1.6" stroke-dasharray="3 5" />
+          <path d="M74 106 L90 124 L106 106" fill="#efe6cf" stroke="#c8bc9e" stroke-width="2" />
+          <circle cx="90" cy="138" r="2.3" fill="#a89f87" /><circle cx="90" cy="156" r="2.3" fill="#a89f87" /><circle cx="90" cy="174" r="2.3" fill="#a89f87" />
+
+          <!-- Arms -->
+          <path d="M54 112 C40 132 40 152 46 164" stroke="#faf3e0" stroke-width="15" stroke-linecap="round" fill="none" />
+          <circle cx="46" cy="166" r="7.5" fill="#e5b590" />
+          <path d="M126 112 C140 132 140 152 134 164" stroke="#faf3e0" stroke-width="15" stroke-linecap="round" fill="none" />
+          <circle cx="134" cy="166" r="7.5" fill="#e5b590" />
+
+          <!-- Neck -->
+          <rect x="81" y="96" width="18" height="16" rx="6" fill="#e5b590" />
+
+          <!-- Head / Face -->
+          <g id="aadil-head-group">
+            <circle cx="90" cy="68" r="38" fill="#e5b590" stroke="#c79067" stroke-width="2" />
+            <image id="aadil-photo" href="" x="52" y="30" width="76" height="76" preserveAspectRatio="xMidYMid slice" clip-path="url(#aadil-head-clip)" style="display:none;" />
+            <g id="aadil-cartoon-face">
+              <!-- FULL Thick Side-Swept Dark Hair Dome (zero bald spots) -->
+              <path d="M47 64 C44 16 136 16 133 64 C128 48 118 39 105 38 C92 37 78 40 66 44 C56 48 50 55 47 64 Z" fill="#181513" />
+              <path d="M48 58 C50 22 76 16 100 19 C122 22 134 34 133 58 C126 42 114 35 96 35 C78 35 60 40 48 58 Z" fill="#181513" />
+              <path d="M51 50 C50 61 53 70 52 78" stroke="#181513" stroke-width="6.5" stroke-linecap="round" fill="none" />
+              <path d="M129 50 C130 61 127 70 128 78" stroke="#181513" stroke-width="6.5" stroke-linecap="round" fill="none" />
+              <path d="M68 29 Q92 22 114 30" stroke="#3f3f46" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.5" />
+              <!-- Light Beard & Neat Mustache -->
+              <path d="M56 76 C58 102 122 102 124 76 C116 92 104 96 90 96 C76 96 64 92 56 76 Z" fill="#292524" opacity="0.3" />
+              <path d="M77 81 Q90 76 103 81" stroke="#1c1917" stroke-width="2.8" stroke-linecap="round" opacity="0.55" />
+
+              <!-- Normal Eyes -->
+              <g id="aadil-face-normal">
+                <circle cx="76" cy="68" r="4.5" fill="#1c1917" /><circle cx="77.5" cy="66.5" r="1.5" fill="#fff" />
+                <circle cx="104" cy="68" r="4.5" fill="#1c1917" /><circle cx="105.5" cy="66.5" r="1.5" fill="#fff" />
+                <path d="M68 57 Q76 53 84 57" stroke="#1c1917" stroke-width="2.8" fill="none" stroke-linecap="round" />
+                <path d="M96 57 Q104 53 112 57" stroke="#1c1917" stroke-width="2.8" fill="none" stroke-linecap="round" />
+                <path d="M83 87 Q90 90 97 87" stroke="#7c2d12" stroke-width="2.2" fill="none" stroke-linecap="round" />
+              </g>
+
+              <!-- HIDDEN EFFECT: Watery Crying Eyes -->
+              <g id="aadil-face-cry" class="prop-hidden" style="display:none; opacity:0;">
+                <path d="M70 67 Q76 73 82 67" stroke="#1c1917" stroke-width="2.6" fill="none" stroke-linecap="round" />
+                <path d="M98 67 Q104 73 110 67" stroke="#1c1917" stroke-width="2.6" fill="none" stroke-linecap="round" />
+                <ellipse cx="75" cy="75" rx="3.4" ry="5.5" fill="#60a5fa" class="tear-shimmer" />
+                <ellipse cx="105" cy="75" rx="3.4" ry="5.5" fill="#60a5fa" class="tear-shimmer" style="animation-delay:0.2s;" />
+                <path d="M82 89 Q90 82 98 89" stroke="#7c2d12" stroke-width="2.5" fill="none" stroke-linecap="round" />
+              </g>
+
+              <!-- Happy Hug Eyes -->
+              <g id="aadil-face-laugh" style="display:none;">
+                <path d="M70 69 Q76 62 82 69" stroke="#1c1917" stroke-width="2.6" fill="none" stroke-linecap="round" />
+                <path d="M98 69 Q104 62 110 69" stroke="#1c1917" stroke-width="2.6" fill="none" stroke-linecap="round" />
+                <path d="M81 83 Q90 92 99 83" stroke="#7c2d12" stroke-width="2.5" fill="none" stroke-linecap="round" />
+              </g>
+
+              <!-- HIDDEN EFFECT: Red Cheek Hand-Slap Mark -->
+              <g id="aadil-red-cheek" class="prop-hidden" style="display:none; opacity:0;">
+                <ellipse cx="66" cy="76" rx="12" ry="8.5" fill="#ef4444" opacity="0.74" />
+                <path d="M59 73 L73 73 M58 77 L74 77 M61 81 L72 81" stroke="#991b1b" stroke-width="1.8" stroke-linecap="round" opacity="0.8" />
+              </g>
+            </g>
+          </g>
+
+          <!-- HIDDEN EFFECT: Electric Shock Lightning Bolts -->
+          <g id="aadil-shock-bolts" class="prop-hidden" style="display:none; opacity:0;">
+            <polyline points="42,56 54,68 44,78 58,92" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="42,56 54,68 44,78 58,92" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="142,60 128,74 140,86 126,102" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="142,60 128,74 140,86 126,102" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="56,144 40,158 54,172 38,186" fill="none" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="128,138 144,152 130,166 146,180" fill="none" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="82,22 92,34 80,44" fill="none" stroke="#fef08a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+
+          <!-- HIDDEN EFFECT: Mud (Keechad) Splatter Overlay (~75% coverage) -->
+          <g id="aadil-mud" class="prop-hidden" style="display:none; opacity:0;">
+            <path d="M54 44 C70 28 112 28 126 44 C132 62 128 84 114 96 C96 106 72 104 58 90 C48 76 48 58 54 44 Z" fill="#5c3a21" opacity="0.82" />
+            <path d="M50 106 L130 106 L132 196 L48 196 Z" fill="#6b4423" opacity="0.84" />
+            <ellipse cx="78" cy="70" rx="16" ry="12" fill="#4a2e16" opacity="0.72" />
+            <ellipse cx="104" cy="78" rx="14" ry="10" fill="#7c4d25" opacity="0.78" />
+            <ellipse cx="68" cy="134" rx="20" ry="18" fill="#4a2e16" opacity="0.82" />
+            <ellipse cx="108" cy="150" rx="22" ry="20" fill="#3e2410" opacity="0.75" />
+            <ellipse cx="86" cy="176" rx="28" ry="16" fill="#5c3a21" opacity="0.88" />
+            <path d="M62 88 L62 108 M84 94 L84 122 M110 92 L110 116 M64 190 L64 216 M96 192 L96 220 M118 190 L118 212" stroke="#4a2e16" stroke-width="6.5" stroke-linecap="round" />
+            <circle cx="62" cy="112" r="4" fill="#3e2410" /><circle cx="84" cy="126" r="4.5" fill="#3e2410" /><circle cx="110" cy="120" r="3.8" fill="#4a2e16" />
+          </g>
+
+          <!-- HIDDEN EFFECT: Expired Cake Splash (Face + Upper Half Body) -->
+          <g id="aadil-cake-splat" class="prop-hidden" style="display:none; opacity:0;">
+            <!-- Stale Cream Frosting Blobs on Face -->
+            <path d="M58 58 C64 46 82 44 96 52 C110 48 124 56 120 72 C118 88 100 96 84 92 C66 94 52 80 58 58 Z" fill="#e6dcc3" opacity="0.88" />
+            <ellipse cx="74" cy="68" rx="14" ry="10" fill="#d6c8a8" opacity="0.85" />
+            <ellipse cx="102" cy="76" rx="15" ry="11" fill="#e8dec6" opacity="0.86" />
+            <!-- Dripping Frosting on Chin & Neck -->
+            <path d="M70 86 L70 108 M88 90 L88 118 M108 86 L108 112" stroke="#dfd3b5" stroke-width="6.5" stroke-linecap="round" />
+            <circle cx="70" cy="112" r="3.8" fill="#d6c8a8" /><circle cx="88" cy="122" r="4.2" fill="#e6dcc3" /><circle cx="108" cy="116" r="3.5" fill="#d6c8a8" />
+            <!-- Upper Half Body (Shoulders & Shirt Chest) Splash -->
+            <path d="M50 110 C66 102 114 102 130 110 C134 134 128 158 116 164 C96 170 72 168 58 158 C48 148 46 126 50 110 Z" fill="#e6dcc3" opacity="0.86" />
+            <ellipse cx="72" cy="130" rx="20" ry="15" fill="#d2c3a3" opacity="0.8" />
+            <ellipse cx="108" cy="134" rx="18" ry="14" fill="#ebe2cc" opacity="0.84" />
+            <path d="M62 156 L62 178 M92 160 L92 184 M118 154 L118 176" stroke="#dfd3b5" stroke-width="5.5" stroke-linecap="round" />
+            <!-- Greenish-Brown Moldy Spots -->
+            <circle cx="72" cy="60" r="5" fill="#6b7f3a" opacity="0.82" />
+            <circle cx="108" cy="68" r="4.2" fill="#5a6e2d" opacity="0.78" />
+            <circle cx="88" cy="84" r="3.8" fill="#7c8f43" opacity="0.75" />
+            <circle cx="68" cy="124" r="6" fill="#5f7231" opacity="0.8" />
+            <circle cx="110" cy="126" r="5.2" fill="#6b7f3a" opacity="0.76" />
+            <circle cx="92" cy="146" r="4.8" fill="#4f6124" opacity="0.72" />
+            <!-- Scattered Brown Cake Crumbs -->
+            <circle cx="62" cy="74" r="3" fill="#6d4c2f" /><circle cx="84" cy="58" r="2.8" fill="#5c3d22" />
+            <circle cx="114" cy="84" r="3.2" fill="#7a5634" /><circle cx="78" cy="136" r="3.5" fill="#5c3d22" />
+            <circle cx="100" cy="118" r="3" fill="#6d4c2f" /><circle cx="120" cy="142" r="2.8" fill="#4a2e16" />
+            <circle cx="64" cy="146" r="2.6" fill="#5c3d22" /><circle cx="86" cy="156" r="3.2" fill="#7a5634" />
+          </g>
+        </svg>
+        <div class="mt-1 px-3 py-0.5 rounded-full bg-slate-700 text-white text-[11px] font-bold shadow">Chirkut</div>
+      </div>
+
+      <!-- Tilting Mud Bucket & Stream -->
+      <svg id="mud-bucket" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <path d="M18 22 L62 22 L56 66 L24 66 Z" fill="#b45309" stroke="#78350f" stroke-width="3" stroke-linejoin="round" />
+        <ellipse cx="40" cy="22" rx="22" ry="6" fill="#4a2e16" stroke="#78350f" stroke-width="2.5" />
+        <path d="M16 22 Q40 2 64 22" fill="none" stroke="#475569" stroke-width="3.5" stroke-linecap="round" />
+      </svg>
+      <div id="mud-stream"></div>
+    </main>
+
+    <!-- Bottom Controls: 96px clearance for mobile floating buttons -->
+    <footer class="px-2.5 pt-1.5 z-20" style="padding-bottom: 96px;">
+      <!-- Compact Non-Blocking End Bar -->
+      <div id="end-bar" class="hidden bg-white/95 rounded-3xl p-2.5 shadow-lg border-2 border-rose-300 mb-1.5">
+        <div id="end-bar-text" class="text-center text-xs font-black text-rose-600 mb-2">Chirkut ka khel khatam! 💥</div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-end-retry" class="flex-1 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-sm border border-slate-300 active:scale-95 transition">🔄 Retry</button>
+          <button type="button" id="btn-end-hug" class="flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-extrabold text-sm shadow-md active:scale-95 transition">🤗 Hug</button>
+        </div>
+      </div>
+
+      <!-- Weapon Panel -->
+      <div id="weapon-bar" class="bg-white/95 rounded-3xl p-2 shadow-lg border border-rose-100">
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-action="missile" class="action-btn missile-btn col-span-4 flex items-center justify-center gap-2 py-2.5 px-3 mb-0.5 rounded-2xl text-white border-b-4 border-red-950 font-black tracking-wide">
+            <span class="text-xl leading-none">🚀</span>
+            <span class="text-xs sm:text-sm uppercase">Final Level: Missile Launcher</span>
+            <span class="text-xl leading-none">💥</span>
+          </button>
+          <button type="button" data-action="slap" class="action-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl bg-gradient-to-b from-rose-400 to-rose-500 text-white border-b-2 border-rose-700">
+            <span class="text-lg sm:text-xl leading-none mb-0.5">👋</span>
+            <span class="text-[10px] font-bold">Thappad</span>
+          </button>
+          <button type="button" data-action="stick" class="action-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl bg-gradient-to-b from-amber-500 to-amber-700 text-white border-b-2 border-amber-900">
+            <span class="text-lg sm:text-xl leading-none mb-0.5">🦯</span>
+            <span class="text-[10px] font-bold">Stick</span>
+          </button>
+          <button type="button" data-action="mobile" class="action-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl bg-gradient-to-b from-sky-500 to-indigo-600 text-white border-b-2 border-indigo-900">
+            <span class="text-lg sm:text-xl leading-none mb-0.5">📱</span>
+            <span class="text-[10px] font-bold">Mobile</span>
+          </button>
+          <button type="button" data-action="chamcha" class="action-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl bg-gradient-to-b from-slate-400 to-blue-600 text-white border-b-2 border-slate-800">
+            <span class="text-lg sm:text-xl leading-none mb-0.5">🥄</span>
+            <span class="text-[10px] font-bold">Chamcha</span>
+          </button>
+          <button type="button" data-action="chappal" class="action-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl bg-gradient-to-b from-emerald-500 to-teal-600 text-white border-b-2 border-teal-800">
+            <span class="text-lg sm:text-xl leading-none mb-0.5">🩴</span>
+            <span class="text-[10px] font-bold">Chappal</span>
+          </button>
+          <button type="button" data-action="cake" class="action-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl bg-gradient-to-b from-lime-600 to-emerald-800 text-white border-b-2 border-emerald-950">
+            <span class="text-lg sm:text-xl leading-none mb-0.5">🍰</span>
+            <span class="text-[10px] font-bold leading-tight">Expired Cake</span>
+          </button>
+          <button type="button" data-action="keechad" class="action-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl bg-gradient-to-b from-amber-700 to-amber-950 text-white border-b-2 border-stone-950">
+            <span class="text-lg sm:text-xl leading-none mb-0.5">🪣</span>
+            <span class="text-[10px] font-bold">Keechad</span>
+          </button>
+          <button type="button" id="btn-quick-hug" class="action-btn flex flex-col items-center justify-center py-2 px-1 rounded-2xl bg-gradient-to-b from-pink-500 to-rose-600 text-white border-b-2 border-rose-900">
+            <span class="text-lg sm:text-xl leading-none mb-0.5">🤗</span>
+            <span class="text-[10px] font-bold">Hug</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Full-Screen Explosion Flash -->
+  <div id="blast-flash"></div>
+
+  <!-- Tasks Modal -->
+  <div id="tasks-modal" class="modal-backdrop">
+    <div class="bg-white rounded-3xl p-4 w-full max-w-xs shadow-2xl border-2 border-amber-200">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-black text-amber-700">🎯 Mini Tasks</h2>
+        <button type="button" data-close="tasks-modal" class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <div id="tasks-list" class="space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Optional Photos Modal -->
+  <div id="photos-modal" class="modal-backdrop">
+    <div class="bg-white rounded-3xl p-4 w-full max-w-xs shadow-2xl border-2 border-rose-200">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-black text-rose-600">📸 Custom Photos (Optional)</h2>
+        <button type="button" data-close="photos-modal" class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <label class="block">
+          <span class="font-bold text-slate-700">Charu's Face</span>
+          <input type="file" id="upload-charu" accept="image/*" class="mt-1 block w-full text-[11px]" />
+        </label>
+        <label class="block">
+          <span class="font-bold text-slate-700">Chirkut Photo</span>
+          <input type="file" id="upload-aadil" accept="image/*" class="mt-1 block w-full text-[11px]" />
+        </label>
+        <button type="button" data-close="photos-modal" class="w-full py-2 rounded-2xl bg-rose-500 text-white font-bold">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      let stress = 100, combo = 0, totalTaps = 0, maxCombo = 0;
+      let soundOn = true, isBusy = false, lastDialogue = '';
+      let comboTimer = null, recoverTimer = null, mudTimer = null, cakeTimer = null, shockTimer = null, dizzyTimer = null, heartInterval = null, heheBubbleEl = null;
+      const usedWeapons = new Set();
+
+      const aadilDialogues = [
+        "Mummy bachao!",
+        "Maaf kardo madam ji!",
+        "Bacche ki jaan loge?",
+        "Areyy baapre!",
+        "Current lag gaya yaar!",
+        "Cake expired tha yaar!",
+        "Galti ho gayi bhai!",
+        "Sar ghoom raha hai!",
+        "Nahi bolunga jhooth!",
+        "Ab bas karo ji!",
+        "Kaan pakad raha hoon!",
+        "Peace treaty sign karo!",
+        "Hospital le chalo!",
+        "Darr lag raha hai!",
+        "Chhodo na ab!",
+        "Aaj mera last day!",
+        "Mercy please madam!",
+        "Haath jod raha hoon!"
+      ];
+      let dialogueDeck = [];
+
+      function nextAadilDialogue() {
+        if (dialogueDeck.length === 0) {
+          dialogueDeck = [...aadilDialogues];
+          for (let i = dialogueDeck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [dialogueDeck[i], dialogueDeck[j]] = [dialogueDeck[j], dialogueDeck[i]];
+          }
+          if (dialogueDeck[0] === lastDialogue && dialogueDeck.length > 1) {
+            [dialogueDeck[0], dialogueDeck[1]] = [dialogueDeck[1], dialogueDeck[0]];
+          }
+        }
+        const line = dialogueDeck.shift();
+        lastDialogue = line;
+        return line;
+      }
+
+      const stage = document.getElementById('game-stage');
+      const charuEl = document.getElementById('charu-container');
+      const aadilEl = document.getElementById('aadil-container');
+      const stressFill = document.getElementById('stress-bar-fill');
+      const stressText = document.getElementById('stress-text');
+      const comboBadge = document.getElementById('combo-badge');
+      const impactRing = document.getElementById('impact-ring');
+      const mudBucket = document.getElementById('mud-bucket');
+      const mudStream = document.getElementById('mud-stream');
+      const endBar = document.getElementById('end-bar');
+      const endBarText = document.getElementById('end-bar-text');
+      const btnEndHug = document.getElementById('btn-end-hug');
+      const weaponBar = document.getElementById('weapon-bar');
+      const blastFlash = document.getElementById('blast-flash');
+      const tasksList = document.getElementById('tasks-list');
+
+      // Prop/Effect helpers (strict display+opacity control)
+      function showProp(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.style.display = 'inline';
+        el.style.opacity = '1';
+      }
+      function hideProp(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.style.display = 'none';
+        el.style.opacity = '0';
+      }
+      function hideAllProps() {
+        [
+          'charu-bazooka', 'charu-slap-arm',
+          'charu-stick', 'charu-chamcha',
+          'aadil-stars', 'aadil-red-cheek', 'aadil-face-cry',
+          'aadil-mud', 'aadil-cake-splat', 'aadil-shock-bolts'
+        ].forEach(hideProp);
+      }
+
+      // Web Audio Synthesizer
+      let audioCtx = null;
+      function getCtx() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+      function makeNoise(ctx, duration, decayPower) {
+        const len = Math.floor(ctx.sampleRate * duration);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decayPower);
+        }
+        return buf;
+      }
+      function playSound(type) {
+        if (!soundOn) return;
+        try {
+          const ctx = getCtx(), now = ctx.currentTime;
+          if (type === 'slap') {
+            const n = ctx.createBufferSource(); n.buffer = makeNoise(ctx, 0.11, 2.8);
+            const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(2200, now); bp.Q.value = 0.85;
+            const g = ctx.createGain(); g.gain.setValueAtTime(1.0, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.11);
+            n.connect(bp); bp.connect(g); g.connect(ctx.destination); n.start(now);
+
+            const thump = ctx.createOscillator(), tg = ctx.createGain();
+            thump.type = 'sine'; thump.frequency.setValueAtTime(190, now); thump.frequency.exponentialRampToValueAtTime(65, now + 0.08);
+            tg.gain.setValueAtTime(0.55, now); tg.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            thump.connect(tg); tg.connect(ctx.destination); thump.start(now); thump.stop(now + 0.1);
+          } else if (type === 'stick') {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sine'; o.frequency.setValueAtTime(380, now); o.frequency.exponentialRampToValueAtTime(140, now + 0.09);
+            g.gain.setValueAtTime(0.85, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.12);
+
+            const n = ctx.createBufferSource(); n.buffer = makeNoise(ctx, 0.06, 3.5);
+            const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1150; bp.Q.value = 2.5;
+            const ng = ctx.createGain(); ng.gain.setValueAtTime(0.55, now); ng.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+            n.connect(bp); bp.connect(ng); ng.connect(ctx.destination); n.start(now);
+          } else if (type === 'mobile') {
+            // Electric zap buzz + crisp screen crack
+            const z = ctx.createOscillator(), zg = ctx.createGain();
+            z.type = 'sawtooth';
+            z.frequency.setValueAtTime(140, now);
+            z.frequency.linearRampToValueAtTime(92, now + 0.08);
+            z.frequency.linearRampToValueAtTime(195, now + 0.16);
+            z.frequency.linearRampToValueAtTime(75, now + 0.34);
+            zg.gain.setValueAtTime(0.45, now);
+            zg.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+            z.connect(zg); zg.connect(ctx.destination); z.start(now); z.stop(now + 0.38);
+
+            const crack = ctx.createBufferSource(); crack.buffer = makeNoise(ctx, 0.12, 3.0);
+            const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400;
+            const cg = ctx.createGain(); cg.gain.setValueAtTime(0.75, now); cg.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+            crack.connect(hp); hp.connect(cg); cg.connect(ctx.destination); crack.start(now);
+          } else if (type === 'chamcha') {
+            [520, 1080, 1690].forEach((freq, i) => {
+              const o = ctx.createOscillator(), g = ctx.createGain();
+              o.type = i === 0 ? 'triangle' : 'sine';
+              o.frequency.setValueAtTime(freq, now);
+              o.frequency.exponentialRampToValueAtTime(freq * 0.94, now + 0.42);
+              g.gain.setValueAtTime(i === 0 ? 0.55 : 0.28 / i, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+              o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.46);
+            });
+          } else if (type === 'chappal') {
+            const n = ctx.createBufferSource(); n.buffer = makeNoise(ctx, 0.085, 3.2);
+            const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 1.8;
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.95, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.085);
+            n.connect(bp); bp.connect(g); g.connect(ctx.destination); n.start(now);
+          } else if (type === 'cake') {
+            // Squishy splat + dry stale crunch
+            const splat = ctx.createBufferSource(); splat.buffer = makeNoise(ctx, 0.24, 1.5);
+            const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(980, now);
+            lp.frequency.exponentialRampToValueAtTime(210, now + 0.24);
+            const sg = ctx.createGain(); sg.gain.setValueAtTime(0.9, now);
+            sg.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
+            splat.connect(lp); lp.connect(sg); sg.connect(ctx.destination); splat.start(now);
+
+            const crunch = ctx.createBufferSource(); crunch.buffer = makeNoise(ctx, 0.1, 2.8);
+            const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(2050, now + 0.05); bp.Q.value = 1.8;
+            const cg = ctx.createGain(); cg.gain.setValueAtTime(0.65, now + 0.05);
+            cg.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+            crunch.connect(bp); bp.connect(cg); cg.connect(ctx.destination); crunch.start(now + 0.05);
+          } else if (type === 'keechad') {
+            const n = ctx.createBufferSource(); n.buffer = makeNoise(ctx, 0.42, 1.35);
+            const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(750, now); lp.frequency.exponentialRampToValueAtTime(190, now + 0.42);
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.88, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.42);
+            n.connect(lp); lp.connect(g); g.connect(ctx.destination); n.start(now);
+            [0.08, 0.19, 0.30].forEach((d, i) => {
+              const b = ctx.createOscillator(), bg = ctx.createGain();
+              b.type = 'sine'; b.frequency.setValueAtTime(180 + i * 55, now + d);
+              b.frequency.exponentialRampToValueAtTime(95, now + d + 0.08);
+              bg.gain.setValueAtTime(0.32, now + d); bg.gain.exponentialRampToValueAtTime(0.001, now + d + 0.09);
+              b.connect(bg); bg.connect(ctx.destination); b.start(now + d); b.stop(now + d + 0.1);
+            });
+          } else if (type === 'launch') {
+            const n = ctx.createBufferSource(); n.buffer = makeNoise(ctx, 0.5, 1.1);
+            const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(300, now); bp.frequency.exponentialRampToValueAtTime(1600, now + 0.45);
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.75, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+            n.connect(bp); bp.connect(g); g.connect(ctx.destination); n.start(now);
+          } else if (type === 'explosion') {
+            const sub = ctx.createOscillator(), sg = ctx.createGain();
+            sub.type = 'sine'; sub.frequency.setValueAtTime(125, now); sub.frequency.exponentialRampToValueAtTime(24, now + 0.8);
+            sg.gain.setValueAtTime(1.0, now); sg.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+            sub.connect(sg); sg.connect(ctx.destination); sub.start(now); sub.stop(now + 0.92);
+            const n = ctx.createBufferSource(); n.buffer = makeNoise(ctx, 0.95, 1.5);
+            const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(950, now); lp.frequency.exponentialRampToValueAtTime(120, now + 0.9);
+            const ng = ctx.createGain(); ng.gain.setValueAtTime(1.0, now); ng.gain.exponentialRampToValueAtTime(0.01, now + 0.95);
+            n.connect(lp); lp.connect(ng); ng.connect(ctx.destination); n.start(now);
+          } else if (type === 'giggle') {
+            [660, 784, 660, 880, 784].forEach((f, i) => {
+              const o = ctx.createOscillator(), g = ctx.createGain();
+              o.type = 'sine'; o.frequency.setValueAtTime(f, now + i * 0.11);
+              g.gain.setValueAtTime(0.18, now + i * 0.11); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.1);
+              o.connect(g); g.connect(ctx.destination); o.start(now + i * 0.11); o.stop(now + i * 0.11 + 0.12);
+            });
+          } else if (type === 'hug') {
+            [261.6, 329.6, 392, 523.2].forEach((f, i) => {
+              const o = ctx.createOscillator(), g = ctx.createGain();
+              o.type = 'sine'; o.frequency.setValueAtTime(f, now + i * 0.06);
+              g.gain.setValueAtTime(0.16, now + i * 0.06); g.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+              o.connect(g); g.connect(ctx.destination); o.start(now + i * 0.06); o.stop(now + 1.45);
+            });
+          }
+        } catch (err) {
+          console.warn('Audio error:', err);
+        }
+      }
+
+      function setCharuFace(mode) {
+        document.getElementById('charu-face-normal').style.display = mode === 'normal' ? 'inline' : 'none';
+        document.getElementById('charu-face-attack').style.display = mode === 'attack' ? 'inline' : 'none';
+        document.getElementById('charu-face-happy').style.display = mode === 'happy' ? 'inline' : 'none';
+      }
+
+      function setAadilFace(mode) {
+        document.getElementById('aadil-face-normal').style.display = mode === 'normal' ? 'inline' : 'none';
+        if (mode === 'cry') showProp('aadil-face-cry'); else hideProp('aadil-face-cry');
+        document.getElementById('aadil-face-laugh').style.display = mode === 'laugh' ? 'inline' : 'none';
+      }
+
+      function spawnParticles(x, y, emojis, count) {
+        for (let i = 0; i < count; i++) {
+          const p = document.createElement('div');
+          p.className = 'particle';
+          p.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+          p.style.left = `${x}px`; p.style.top = `${y}px`;
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 40 + Math.random() * 85;
+          p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+          p.style.setProperty('--dy', `${Math.sin(angle) * dist - 20}px`);
+          p.style.setProperty('--rot', `${(Math.random() - 0.5) * 90}deg`);
+          p.style.fontSize = `${1.05 + Math.random() * 0.85}rem`;
+          stage.appendChild(p);
+          setTimeout(() => p.remove(), 880);
+        }
+      }
+
+      function showAadilBubble() {
+        const sr = stage.getBoundingClientRect(), ar = aadilEl.getBoundingClientRect();
+        const b = document.createElement('div');
+        b.className = 'speech-bubble px-3 py-1.5 rounded-2xl bg-white border-2 border-rose-300 shadow-lg text-[11px] font-extrabold text-slate-800';
+        b.textContent = nextAadilDialogue();
+        b.style.left = `${ar.left + ar.width * 0.5 - sr.left}px`;
+        b.style.top = `${Math.max(8, ar.top - sr.top - 18)}px`;
+        stage.appendChild(b);
+        setTimeout(() => b.remove(), 2620);
+      }
+
+      function updateStressUI() {
+        stress = Math.max(0, Math.round(stress));
+        stressFill.style.width = `${stress}%`;
+        stressText.textContent = `${stress}%`;
+      }
+
+      function renderTasks() {
+        const tasks = [
+          { label: 'Deliver 5 hits', done: totalTaps >= 5, prog: `${Math.min(5, totalTaps)}/5` },
+          { label: 'Reach 5x combo', done: maxCombo >= 5, prog: `${Math.min(5, maxCombo)}/5` },
+          { label: 'Use 4 different weapons', done: usedWeapons.size >= 4, prog: `${Math.min(4, usedWeapons.size)}/4` },
+          { label: 'Drop stress to 0%', done: stress === 0, prog: stress === 0 ? 'Done' : `${stress}% left` }
+        ];
+        tasksList.innerHTML = tasks.map(t => `
+          <div class="flex items-center justify-between p-2 rounded-xl border ${t.done ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+            <span class="font-bold">${t.done ? '✅' : '⬜'} ${t.label}</span>
+            <span class="font-extrabold text-[11px]">${t.prog}</span>
+          </div>
+        `).join('');
+      }
+
+      function clearEndingVisuals() {
+        if (heheBubbleEl) { heheBubbleEl.remove(); heheBubbleEl = null; }
+        clearInterval(heartInterval); heartInterval = null;
+        stage.classList.remove('hug-active');
+        charuEl.classList.remove('charu-giggle', 'holding-bazooka', 'bazooka-recoil', 'do-slap', 'swing-stick', 'swing-chamcha', 'charu-lunge', 'charu-slap-lunge');
+        aadilEl.classList.remove('aadil-ko', 'show-stars', 'show-shock', 'aadil-shocked', 'aadil-hit', 'hit-flash');
+        hideAllProps();
+        endBar.classList.add('hidden');
+        btnEndHug.classList.remove('hidden');
+        weaponBar.classList.remove('hidden');
+      }
+
+      function triggerAction(type) {
+        if (isBusy) return;
+        if (type === 'missile') { triggerMissileEnding(); return; }
+
+        if (stage.classList.contains('hug-active') || aadilEl.classList.contains('aadil-ko')) {
+          clearEndingVisuals();
+        }
+
+        totalTaps++;
+        usedWeapons.add(type);
+        combo++;
+        if (combo > maxCombo) maxCombo = combo;
+        clearTimeout(comboTimer);
+        comboBadge.textContent = `${combo}x Combo!`;
+        if (combo >= 2) comboBadge.classList.remove('hidden');
+        comboTimer = setTimeout(() => { combo = 0; comboBadge.classList.add('hidden'); }, 2200);
+
+        const dmgMap = { slap: 9, stick: 10, mobile: 11, chamcha: 9, chappal: 8, cake: 10, keechad: 12 };
+        stress = Math.max(0, stress - (dmgMap[type] || 8));
+
+        const sr = stage.getBoundingClientRect();
+        const cr = charuEl.getBoundingClientRect();
+        const ar = aadilEl.getBoundingClientRect();
+        const ax = ar.left + ar.width * 0.38 - sr.left;
+        const ay = ar.top + ar.height * 0.28 - sr.top;
+        const centerX = ar.left + ar.width * 0.5 - sr.left;
+
+        setCharuFace('attack');
+        charuEl.classList.remove('charu-lunge', 'charu-slap-lunge', 'swing-stick', 'swing-chamcha', 'do-slap');
+        void charuEl.offsetWidth;
+
+        if (type === 'slap') {
+          showProp('charu-slap-arm');
+          charuEl.classList.add('charu-slap-lunge', 'do-slap');
+          setTimeout(() => { charuEl.classList.remove('do-slap', 'charu-slap-lunge'); hideProp('charu-slap-arm'); }, 400);
+        } else if (type === 'stick') {
+          showProp('charu-stick');
+          charuEl.classList.add('charu-lunge', 'swing-stick');
+          setTimeout(() => { charuEl.classList.remove('swing-stick'); hideProp('charu-stick'); }, 380);
+        } else if (type === 'chamcha') {
+          showProp('charu-chamcha');
+          charuEl.classList.add('charu-lunge', 'swing-chamcha');
+          setTimeout(() => { charuEl.classList.remove('swing-chamcha'); hideProp('charu-chamcha'); }, 440);
+        } else if (type === 'mobile' || type === 'cake' || type === 'chappal') {
+          charuEl.classList.add('charu-lunge');
+          const p = document.createElement('div');
+          p.className = 'projectile';
+          if (type === 'mobile') {
+            p.textContent = '📱';
+          } else if (type === 'cake') {
+            p.innerHTML = `<svg width="42" height="42" viewBox="0 0 42 42" xmlns="http://www.w3.org/2000/svg"><polygon points="6,26 36,20 34,34 6,34" fill="#a88b5a" stroke="#5c4623" stroke-width="2"/><polygon points="6,26 36,20 22,10" fill="#d9d1b8" stroke="#6b5c3e" stroke-width="2"/><path d="M6 26 Q14 21 22 25 Q29 20 36 20" stroke="#708238" stroke-width="3.2" fill="none"/><circle cx="15" cy="19" r="2.6" fill="#5a7332" opacity="0.88"/><circle cx="24" cy="16" r="2.1" fill="#4f6327" opacity="0.82"/><circle cx="28" cy="27" r="2.3" fill="#6d5630" opacity="0.85"/><circle cx="16" cy="30" r="2" fill="#4f6327" opacity="0.75"/></svg>`;
+          } else {
+            p.textContent = '🩴';
+          }
+          const sx = cr.left + cr.width * 0.78 - sr.left, sy = cr.top + cr.height * 0.42 - sr.top;
+          p.style.left = `${sx}px`; p.style.top = `${sy}px`;
+          stage.appendChild(p);
+          if (p.animate) {
+            p.animate([
+              { transform: 'translate(-50%, -50%) rotate(0deg) scale(1)' },
+              { transform: `translate(${ax - sx}px, ${ay - sy}px) rotate(${type === 'cake' ? 420 : 540}deg) scale(1.2)` }
+            ], { duration: 240, easing: 'ease-in' });
+          }
+          setTimeout(() => p.remove(), 250);
+        } else if (type === 'keechad') {
+          mudBucket.style.left = `${centerX + 26}px`;
+          mudBucket.style.top = `${Math.max(58, ar.top - sr.top + 8)}px`;
+          mudStream.style.left = `${centerX}px`;
+          mudStream.style.top = `${Math.max(46, ar.top - sr.top - 4)}px`;
+          mudStream.style.height = `${Math.max(120, ar.height * 0.85)}px`;
+          mudBucket.classList.add('pour');
+          mudStream.classList.add('pouring');
+        const hitDelay = type === 'slap' ? 120 : ((type === 'chappal' || type === 'mobile' || type === 'cake') ? 190 : 0);
+        setTimeout(() => {
+            showProp('aadil-mud');
+            mudStream.classList.remove('pouring');
+          }, 260);
+          setTimeout(() => mudBucket.classList.remove('pour'), 580);
+          clearTimeout(mudTimer);
+          mudTimer = setTimeout(() => hideProp('aadil-mud'), 2200);
+        } else {
+          charuEl.classList.add('charu-lunge');
+        }
+
+        const hitDelay = type === 'slap' ? 120 : ((type === 'chappal' || type === 'mobile' || type === 'litti') ? 190 : 0);
+        setTimeout(() => {
+          playSound(type);
+          document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
+
+          impactRing.style.left = `${ax}px`; impactRing.style.top = `${ay}px`;
+          impactRing.classList.remove('impact-pop'); void impactRing.offsetWidth; impactRing.classList.add('impact-pop');
+
+          aadilEl.classList.remove('aadil-hit', 'hit-flash');
+          void aadilEl.offsetWidth;
+          aadilEl.classList.add('aadil-hit', 'hit-flash');
+
+          setAadilFace('cry');
+          if (type === 'slap') showProp('aadil-red-cheek');
+
+          if (type === 'mobile') {
+            showProp('aadil-shock-bolts');
+            aadilEl.classList.add('aadil-shocked', 'show-shock');
+            clearTimeout(shockTimer);
+            shockTimer = setTimeout(() => {
+              aadilEl.classList.remove('aadil-shocked', 'show-shock');
+              hideProp('aadil-shock-bolts');
+            }, 1500);
+          }
+
+          if (type === 'cake') {
+            showProp('aadil-cake-splat');
+            clearTimeout(cakeTimer);
+            cakeTimer = setTimeout(() => hideProp('aadil-cake-splat'), 2000);
+            showProp('aadil-stars');
+            aadilEl.classList.add('show-stars');
+            clearTimeout(dizzyTimer);
+            dizzyTimer = setTimeout(() => {
+              if (!aadilEl.classList.contains('aadil-ko')) {
+                aadilEl.classList.remove('show-stars');
+                hideProp('aadil-stars');
+              }
+            }, 2000);
+          }
+
+          const pMap = {
+            slap: ['💥', 'THAP!', '⭐'],
+            stick: ['💥', 'THWACK!', '⭐'],
+            mobile: ['⚡', 'BZZT!', '📱', '✨'],
+            chamcha: ['🥄', 'CLANG!', '⭐'],
+            chappal: ['🩴', '💥', '⭐'],
+            cake: ['SPLAT!', '🟢', '🟤', '🤢', '💫'],
+            keechad: ['💩', '🟤', '💦']
+          };
+          spawnParticles(ax, ay, pMap[type] || ['💥', '⭐'], type === 'cake' ? 12 : 8);
+          showAadilBubble();
+        }, hitDelay);
+
+        clearTimeout(recoverTimer);
+        recoverTimer = setTimeout(() => {
+          setCharuFace('normal');
+          setAadilFace('normal');
+          hideProp('aadil-red-cheek');
+        }, 2000);
+
+        updateStressUI();
+        renderTasks();
+      }
+
+      function triggerMissileEnding() {
+        isBusy = true;
+        clearEndingVisuals();
+        setCharuFace('attack');
+        showProp('charu-bazooka');
+        charuEl.classList.add('holding-bazooka');
+        playSound('launch');
+
+        const sr = stage.getBoundingClientRect();
+        const cr = charuEl.getBoundingClientRect();
+        const ar = aadilEl.getBoundingClientRect();
+        const sx = cr.left + cr.width * 0.85 - sr.left;
+        const sy = cr.top + cr.height * 0.45 - sr.top;
+        const ex = ar.left + ar.width * 0.5 - sr.left;
+        const ey = ar.top + ar.height * 0.45 - sr.top;
+
+        setTimeout(() => {
+          charuEl.classList.add('bazooka-recoil');
+          const rocket = document.createElement('div');
+          rocket.className = 'projectile';
+          rocket.style.fontSize = '2.4rem';
+          rocket.textContent = '🚀';
+          rocket.style.left = `${sx}px`; rocket.style.top = `${sy}px`;
+          stage.appendChild(rocket);
+
+          if (rocket.animate) {
+            rocket.animate([
+              { transform: 'translate(-50%, -50%) rotate(45deg) scale(1)' },
+              { transform: `translate(${ex - sx}px, ${ey - sy}px) rotate(45deg) scale(1.45)` }
+            ], { duration: 420, easing: 'ease-in' });
+          }
+
+          setTimeout(() => {
+            rocket.remove();
+            playSound('explosion');
+            blastFlash.classList.remove('flash-boom'); void blastFlash.offsetWidth; blastFlash.classList.add('flash-boom');
+            document.body.classList.remove('mega-shake'); void document.body.offsetWidth; document.body.classList.add('mega-shake');
+            spawnParticles(ex, ey, ['💥', '🔥', '💨', '⭐', '⚡'], 22);
+            stress = 0; updateStressUI();
+
+            setAadilFace('cry');
+            showProp('aadil-stars');
+            aadilEl.classList.add('aadil-ko', 'show-stars');
+            hideProp('charu-bazooka');
+            charuEl.classList.remove('holding-bazooka', 'bazooka-recoil');
+            setCharuFace('happy');
+            charuEl.classList.add('charu-giggle');
+
+            heheBubbleEl = document.createElement('div');
+            heheBubbleEl.className = 'hehe-bubble px-3 py-1.5 rounded-2xl bg-amber-300 text-rose-800 font-black text-sm shadow-lg border-2 border-white';
+            heheBubbleEl.textContent = 'hehehehehe! 🤭';
+            heheBubbleEl.style.left = `${cr.left + cr.width * 0.5 - sr.left}px`;
+            heheBubbleEl.style.top = `${cr.top + 8 - sr.top}px`;
+            stage.appendChild(heheBubbleEl);
+            playSound('giggle');
+
+            setTimeout(() => {
+              endBarText.textContent = 'Chirkut ka khel khatam! 💥';
+              weaponBar.classList.add('hidden');
+              endBar.classList.remove('hidden');
+              isBusy = false;
+            }, 850);
+          }, 420);
+        }, 280);
+      }
+
+      function triggerRealHug() {
+        clearEndingVisuals();
+        setCharuFace('happy');
+        setAadilFace('laugh');
+        stage.classList.add('hug-active');
+        playSound('hug');
+
+        const sr = stage.getBoundingClientRect();
+        spawnParticles(sr.width * 0.5, sr.height * 0.48, ['❤️', '💖', '🥹', '✨', '🤗'], 16);
+        heartInterval = setInterval(() => {
+          spawnParticles(sr.width * 0.5, sr.height * 0.48, ['❤️', '💕', '💖', '✨'], 3);
+        }, 650);
+
+        setTimeout(() => {
+          endBarText.textContent = 'All stress gone! Best friends forever ❤️';
+          btnEndHug.classList.add('hidden');
+          weaponBar.classList.add('hidden');
+          endBar.classList.remove('hidden');
+        }, 900);
+      }
+
+      function fullReset() {
+        isBusy = false;
+        clearTimeout(recoverTimer); clearTimeout(mudTimer); clearTimeout(cakeTimer); clearTimeout(shockTimer); clearTimeout(dizzyTimer);
+        clearEndingVisuals();
+        stress = 100; combo = 0; totalTaps = 0; maxCombo = 0; usedWeapons.clear();
+        dialogueDeck = [];
+        comboBadge.classList.add('hidden');
+        setCharuFace('normal'); setAadilFace('normal');
+        mudBucket.classList.remove('pour');
+        mudStream.classList.remove('pouring');
+        updateStressUI(); renderTasks();
+      }
+
+      // Wire all buttons cleanly inside DOMContentLoaded
+      document.querySelectorAll('[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => triggerAction(btn.dataset.action));
+      });
+      document.getElementById('btn-quick-hug').addEventListener('click', triggerRealHug);
+      document.getElementById('btn-end-hug').addEventListener('click', triggerRealHug);
+      document.getElementById('btn-end-retry').addEventListener('click', fullReset);
+      document.getElementById('btn-reset').addEventListener('click', fullReset);
+
+      document.getElementById('btn-sound').addEventListener('click', (e) => {
+        soundOn = !soundOn;
+        e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+      });
+
+      document.getElementById('btn-tasks').addEventListener('click', () => {
+        renderTasks();
+        document.getElementById('tasks-modal').classList.add('open');
+      });
+      document.getElementById('btn-photos').addEventListener('click', () => {
+        document.getElementById('photos-modal').classList.add('open');
+      });
+      document.querySelectorAll('[data-close]').forEach(b => {
+        b.addEventListener('click', () => document.getElementById(b.dataset.close).classList.remove('open'));
+      });
+
+      function bindUpload(inputId, imgId, faceId) {
+        document.getElementById(inputId).addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = document.getElementById(imgId);
+            img.setAttribute('href', ev.target.result);
+            img.style.display = 'inline';
+            document.getElementById(faceId).style.display = 'none';
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+      bindUpload('upload-charu', 'charu-photo', 'charu-cartoon-face');
+      bindUpload('upload-aadil', 'aadil-photo', 'aadil-cartoon-face');
+
+      hideAllProps();
+      renderTasks();
+      updateStressUI();
+    });
+  </script>
+</body>
+</html>
