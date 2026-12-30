@@ -23,7 +23,7 @@
 
     /* Main Stage */
     #game-stage {
-      flex: 1; position: relative; overflow: hidden;
+      flex: 1; position: relative; overflow: visible;
       display: flex; align-items: flex-end; justify-content: space-between;
       padding: 0 4% 20px; min-height: 270px;
     }
@@ -1222,7 +1222,7 @@
             heheBubbleEl.className = 'hehe-bubble px-3 py-1.5 rounded-2xl bg-amber-300 text-rose-800 font-black text-sm shadow-lg border-2 border-white';
             heheBubbleEl.textContent = 'hehehehehe! 🤭';
             heheBubbleEl.style.left = `${cr.left + cr.width * 0.5 - sr.left}px`;
-            heheBubbleEl.style.top = `${cr.top + 8 - sr.top}px`;
+            heheBubbleEl.style.top = `${Math.max(58, cr.top - sr.top + 42)}px`;
             stage.appendChild(heheBubbleEl);
             playSound('giggle');
 
